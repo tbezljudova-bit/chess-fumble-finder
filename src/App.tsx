@@ -9,7 +9,7 @@ import { useAnalysis } from './hooks/useAnalysis'
 import { loadConnection, saveConnection } from './lib/connection'
 import { formatClockControl, formatGameDate, howLost, isLossResult, resultLabel, resultTone } from './lib/format'
 import { chessComIdFromPgn, readGameQuery } from './lib/gameQuery'
-import { JOKES, jokeIndexFor, jokesForGames, nextJoke, openingJoke } from './lib/jokes'
+import { JOKES, jokeIndexFor, jokesForGames, nextJoke, openingJoke, withPieceJoke } from './lib/jokes'
 import type { LibraryGame } from './lib/library'
 import { libraryFromPgn } from './lib/library'
 import { buildBetterLine, type BetterLine } from './lib/line'
@@ -966,7 +966,7 @@ function FumbleScreen({
   const outcome = outcomeSentence(game, side)
   const speaker =
     focus && playedMove && joke ? (
-      <Speaker joke={joke} piece={playedMove.piece} color={playedMove.color} square={playedMove.from} />
+      <Speaker joke={withPieceJoke(playedMove.piece, joke)} piece={playedMove.piece} color={playedMove.color} square={playedMove.from} />
     ) : null
 
   return (

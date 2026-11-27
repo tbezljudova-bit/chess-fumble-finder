@@ -20,7 +20,59 @@ export const JOKES = [
   'The Chicago Cubs went 108 years between World Series wins. They still showed up for the 109th. So can you, tomorrow.',
   'The best penalty takers still miss sometimes. Then they walk up and take the next one.',
   "In 1994, the Houston Rockets lost game one, then won the title anyway. You'll have another Rapid game tomorrow.",
+  'Brad left Jen. You left your position hanging. Only one of you got a sequel with Angelina.',
+  'This pawn moved like it had a train to catch and no idea where the station was.',
+  'That move had main character energy, but it was the wrong movie.',
+  'This is the chess version of replying all.',
+  'Your bishop took the scenic route and missed the whole party.',
+  'The engine called this move "creative", which is a polite word for chaos.',
+  'Even Beyoncé falls on stage sometimes. She just gets back up before the next move.',
+  'Your king just watched that move and quietly asked for a transfer.',
 ] as const
+
+/** Jokes that name a piece. Shown when that piece fumbled. The others stay in the shared rotation. */
+const PIECE_JOKES: Record<string, string> = {
+  p: 'This pawn moved like it had a train to catch and no idea where the station was.',
+  b: 'Your bishop took the scenic route and missed the whole party.',
+  k: 'Your king just watched that move and quietly asked for a transfer.',
+}
+
+const JOKE_PIECE = new Map<string, string>(Object.entries(PIECE_JOKES).map(([piece, line]) => [line, piece]))
+
+const PIECE_LETTERS: Record<string, string> = {
+  p: 'p',
+  n: 'n',
+  b: 'b',
+  r: 'r',
+  q: 'q',
+  k: 'k',
+  pawn: 'p',
+  knight: 'n',
+  bishop: 'b',
+  rook: 'r',
+  queen: 'q',
+  king: 'k',
+}
+
+function pieceLetter(piece: string | null | undefined): string | null {
+  if (!piece) return null
+  return PIECE_LETTERS[piece.toLowerCase()] ?? null
+}
+
+/** Prefer the line that names this piece. A line about a different piece steps aside. */
+export function withPieceJoke(piece: string | null | undefined, assigned: string): string {
+  const letter = pieceLetter(piece)
+  if (!letter) return assigned
+  const dedicated = PIECE_JOKES[letter]
+  if (dedicated) return dedicated
+  if (JOKE_PIECE.get(assigned) === undefined) return assigned
+  const start = Math.max(0, (JOKES as readonly string[]).indexOf(assigned))
+  for (let step = 1; step <= JOKES.length; step += 1) {
+    const joke = JOKES[(start + step) % JOKES.length] ?? assigned
+    if (!JOKE_PIECE.has(joke)) return joke
+  }
+  return assigned
+}
 
 let order: string[] = []
 let cursor = 0
