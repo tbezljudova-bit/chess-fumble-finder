@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { fetchChessComGames } from './api/chesscom'
 import { BoardView, type BoardArrow } from './components/BoardView'
 import { Brand, BrandMark } from './components/Brand'
+import { SpeechBubble } from './components/SpeechBubble'
 import { WinChart } from './components/WinChart'
 import { useAnalysis } from './hooks/useAnalysis'
 import { loadConnection, saveConnection } from './lib/connection'
@@ -11,6 +12,7 @@ import type { LibraryGame } from './lib/library'
 import { buildBetterLine, type BetterLine } from './lib/line'
 import { sideForPlayer } from './lib/pgn'
 import { reviewGame, type GameReview } from './lib/review'
+import { fumblePieceSquare, placeSpeech, squarePoint, squaresInFen } from './lib/speech'
 import type { ScoredMove } from './lib/types'
 import { parseUci } from './lib/uci'
 
@@ -384,6 +386,15 @@ function FumbleScreen({
   const cursor = inLine ? lineIndex : index
   const cursorMax = inLine ? line.fens.length - 1 : moves.length
   const lineLabel = !inLine ? null : lineIndex === 0 ? 'Better line' : (line.sans[lineIndex - 1] ?? 'Better line')
+  const playedMove = turning ? moves[turning.ply - 1] : null
+  const pieceSquare = !inLine && turning ? fumblePieceSquare(moves, turning.ply, index) : null
+  const piecePoint = pieceSquare ? squarePoint(pieceSquare, side) : { x: 0.5, y: 0.85 }
+  const bestArrow = onFumble ? parseUci(turning?.bestUci) : null
+  const speechArrows =
+    onFumble && playedMove
+      ? [{ from: playedMove.from, to: playedMove.to }, ...(bestArrow ? [{ from: bestArrow.from, to: bestArrow.to }] : [])]
+      : []
+  const speechSpot = pieceSquare ? placeSpeech(pieceSquare, side, speechArrows, squaresInFen(fen)) : null
 
   useEffect(() => {
     if (!auto || !line || lineIndex >= line.fens.length - 1) return
@@ -461,6 +472,14 @@ function FumbleScreen({
   return (
     <main className="review">
       <section className="board-col">
+        <div className="loss-nav">
+          <button type="button" disabled={lossIndex <= 0} onClick={onPreviousLoss}>
+            <span aria-hidden="true">←</span> Previous loss
+          </button>
+          <button type="button" disabled={lossIndex < 0 || lossIndex >= lossCount - 1} onClick={onNextLoss}>
+            Next loss <span aria-hidden="true">→</span>
+          </button>
+        </div>
         <div className="game-meta">
           <div className="game-title">
             <h2>
@@ -471,22 +490,26 @@ function FumbleScreen({
               {howLost(game.playerResult)}
             </div>
           </div>
-          <div className="loss-nav">
-            <button type="button" disabled={lossIndex <= 0} onClick={onPreviousLoss}>
-              Previous loss
-            </button>
-            <button type="button" disabled={lossIndex < 0 || lossIndex >= lossCount - 1} onClick={onNextLoss}>
-              Next loss
-            </button>
-          </div>
         </div>
-        <BoardView
-          fen={fen}
-          orientation={side}
-          review={review}
-          positionIndex={index}
-          arrows={inLine && line ? lineArrows(line, lineIndex) : undefined}
-        />
+        <div className={`board-stage dock-${speechSpot?.dock ?? 'above'}`}>
+          <BoardView
+            fen={fen}
+            orientation={side}
+            review={review}
+            positionIndex={index}
+            arrows={inLine && line ? lineArrows(line, lineIndex) : undefined}
+          />
+          {turning && joke ? (
+            <SpeechBubble
+              joke={joke}
+              spot={speechSpot}
+              pieceX={piecePoint.x}
+              pieceY={piecePoint.y}
+              docked={!pieceSquare}
+              onAnother={onNextJoke}
+            />
+          ) : null}
+        </div>
         <div className="controls">
           <button type="button" className="ctrl" aria-label="First position" disabled={cursor === 0} onClick={() => jump('start')}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -560,7 +583,6 @@ function FumbleScreen({
             <p>{job ? `Reading the game. ${job.done} of ${job.total} positions.` : 'The engine is getting to this game.'}</p>
           </div>
         ) : null}
-        <JokeCard joke={joke} onNext={onNextJoke} />
         {turning ? (
           <div className="legend">
             <div className="legend-item">
@@ -581,20 +603,6 @@ function lineArrows(line: BetterLine, lineIndex: number): BoardArrow[] {
   const parsed = parseUci(uci)
   if (!parsed) return []
   return [{ from: parsed.from, to: parsed.to, color: '#9AD94F' }]
-}
-
-function JokeCard({ joke, onNext }: { joke: string; onNext: () => void }) {
-  return (
-    <div className="joke-card">
-      <div className="joke-head">
-        <div className="kicker">A famous fumble</div>
-        <button type="button" className="next-fumble" onClick={onNext}>
-          Next fumble
-        </button>
-      </div>
-      <p>{joke}</p>
-    </div>
-  )
 }
 
 function FumbleCard({
