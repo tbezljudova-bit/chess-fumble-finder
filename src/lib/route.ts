@@ -15,6 +15,15 @@ export function parseHash(hash: string): AppRoute {
   return { screen: 'losses', user }
 }
 
+/** Bare address with a remembered player opens that player's list. A hash wins. */
+export function openingRoute(hash: string, savedUsername: string | null | undefined): AppRoute {
+  const route = parseHash(hash)
+  if (route.screen !== 'landing') return route
+  const name = savedUsername?.trim().replace(/^@/, '')
+  if (!name) return { screen: 'landing' }
+  return { screen: 'losses', user: name }
+}
+
 export function formatHash(route: AppRoute): string {
   if (route.screen === 'landing') return ''
   const user = encodeURIComponent(route.user)

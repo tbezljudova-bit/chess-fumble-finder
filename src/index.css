@@ -153,6 +153,17 @@ button:focus-visible, input:focus-visible {
 }
 .user-pop .cta { height: 40px; font-size: 14.5px; box-shadow: none; }
 .user-pop .form-note { margin-top: 2px; }
+.pop-link {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  padding: 2px 0 0;
+}
+.pop-link:hover { color: var(--text); }
 .user-pill span:nth-child(2) {
   overflow: hidden;
   text-overflow: ellipsis;

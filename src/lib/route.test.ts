@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatHash, gameSlug, parseHash, sameGame } from './route'
+import { formatHash, gameSlug, openingRoute, parseHash, sameGame } from './route'
 
 describe('hash routes', () => {
   it('round-trips the losses list and a game', () => {
@@ -10,6 +10,18 @@ describe('hash routes', () => {
     const game = parseHash('#/u/Lunichessplay/game/187948427078')
     expect(game).toEqual({ screen: 'fumble', user: 'Lunichessplay', gameSlug: '187948427078' })
     expect(formatHash(game)).toBe('#/u/Lunichessplay/game/187948427078')
+  })
+
+  it('sends a bare visit to the remembered player, and a hash to that screen', () => {
+    expect(openingRoute('', 'Lunichessplay')).toEqual({ screen: 'losses', user: 'Lunichessplay' })
+    expect(openingRoute('#/', 'Lunichessplay')).toEqual({ screen: 'losses', user: 'Lunichessplay' })
+    expect(openingRoute('', null)).toEqual({ screen: 'landing' })
+    expect(openingRoute('', '  ')).toEqual({ screen: 'landing' })
+    expect(openingRoute('#/u/other/game/99', 'Lunichessplay')).toEqual({
+      screen: 'fumble',
+      user: 'other',
+      gameSlug: '99',
+    })
   })
 
   it('treats an empty hash as the landing screen', () => {

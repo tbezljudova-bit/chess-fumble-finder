@@ -15,7 +15,7 @@ import { libraryFromPgn } from './lib/library'
 import { buildBetterLine, type BetterLine } from './lib/line'
 import { sideForPlayer, type ParsedGame } from './lib/pgn'
 import { reviewGame, type GameReview } from './lib/review'
-import { formatHash, gameSlug, parseHash, sameGame, type AppRoute } from './lib/route'
+import { formatHash, gameSlug, openingRoute, parseHash, sameGame, type AppRoute } from './lib/route'
 import type { ScoredMove, Side } from './lib/types'
 import { parseUci } from './lib/uci'
 
@@ -248,6 +248,16 @@ export default function App() {
     }
   }
 
+  function openLanding() {
+    setPlayerMenu(false)
+    setError(null)
+    setStatus(null)
+    setNotice(null)
+    setSwitchNote(null)
+    setScreen('landing')
+    writeRoute({ screen: 'landing' }, 'push')
+  }
+
   function goHome() {
     setError(null)
     setStatus(null)
@@ -329,7 +339,8 @@ export default function App() {
   })
 
   useEffect(() => {
-    const route = parseHash(window.location.hash)
+    const stored = loadConnection()
+    const route = openingRoute(window.location.hash, stored?.source === 'chesscom' ? stored.username : null)
     if (route.screen !== 'landing') void applyRef.current(route, 'replace')
     function onPop() {
       void applyRef.current(parseHash(window.location.hash), 'replace')
@@ -392,6 +403,7 @@ export default function App() {
               onClose={() => setPlayerMenu(false)}
               onChange={setSwitchName}
               onSubmit={submitSwitch}
+              onLanding={openLanding}
             />
           </div>
         ) : null}
@@ -495,6 +507,7 @@ function PlayerSwitch({
   onClose,
   onChange,
   onSubmit,
+  onLanding,
 }: {
   name: string
   open: boolean
@@ -505,6 +518,7 @@ function PlayerSwitch({
   onClose: () => void
   onChange: (value: string) => void
   onSubmit: (event: FormEvent) => void
+  onLanding: () => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -560,6 +574,9 @@ function PlayerSwitch({
               {note}
             </p>
           ) : null}
+          <button type="button" className="pop-link" onClick={onLanding}>
+            Start page
+          </button>
         </form>
       ) : null}
     </div>
