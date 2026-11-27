@@ -6,20 +6,20 @@ const BISHOP = 'Your bishop took the scenic route and missed the whole party.'
 const KING = 'Your king just watched that move and quietly asked for a transfer.'
 
 describe('jokes', () => {
-  it('is exactly the twenty lines Tamara kept', () => {
-    expect(JOKES).toHaveLength(20)
+  it('is exactly the nineteen lines Tamara kept', () => {
+    expect(JOKES).toHaveLength(19)
     expect(JOKES[0]).toContain('Magnus')
     expect(JOKES[8]).toContain('Western Union')
-    expect(JOKES[13]).toBe(PAWN)
-    expect(JOKES[16]).toBe(BISHOP)
-    expect(JOKES[19]).toBe(KING)
-    expect(JOKES.join('\n')).not.toMatch(/Kasparov|Federer|Red Sox|Leicester|Sharapova|Rockets|Cubs|Angelina/)
+    expect(JOKES[12]).toBe(PAWN)
+    expect(JOKES[15]).toBe(BISHOP)
+    expect(JOKES[18]).toBe(KING)
+    expect(JOKES.join('\n')).not.toMatch(/Kasparov|Federer|Red Sox|Leicester|Sharapova|Rockets|Cubs|Angelina|Jordan/)
   })
 
   it('walks the shared lines once, and leaves the pawn and bishop lines out of that walk', () => {
     const seen = new Set<string>([openingJoke()])
-    for (let index = 0; index < 17; index += 1) seen.add(nextJoke())
-    expect(seen.size).toBe(18)
+    for (let index = 0; index < 16; index += 1) seen.add(nextJoke())
+    expect(seen.size).toBe(17)
     expect(seen.has(PAWN)).toBe(false)
     expect(seen.has(BISHOP)).toBe(false)
     expect(openingJoke()).toBe(JOKES[0])

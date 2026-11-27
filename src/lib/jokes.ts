@@ -9,7 +9,6 @@ export const JOKES = [
   "The Titanic got ice warnings and still went full steam. You had a better move and still played this one. Next time you'll slow down.",
   'New Coke lasted 79 days, then the old one came back. One fumble, a quick recovery, and people still smile about it.',
   "Western Union passed on the telephone. You passed on the better move. You'll get the next call.",
-  'Michael Jordan was cut from his high school varsity team. He enjoyed bringing that up later, usually with a trophy in his hands.',
   'Google once offered itself to Excite for about a million dollars. Excite said no. You can fix your version this week.',
   'Steve Jobs was fired from Apple and later came back and made the iPhone. A bad chapter is allowed to have a better sequel.',
   'The best penalty takers still miss sometimes. Then they walk up and take the next one.',
