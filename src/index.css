@@ -589,6 +589,8 @@ button:focus-visible, input:focus-visible {
 }
 
 .board-stage { position: relative; }
+.speaker-mobile { display: none; }
+.speaker-desktop { display: contents; }
 .speaker-block { min-width: 0; }
 .speaker-caption {
   color: var(--muted);
@@ -996,6 +998,14 @@ button:focus-visible, input:focus-visible {
   .side { padding-top: 0; }
   .one-liner p { font-size: 18px; }
   .board-col { max-width: 560px; }
+}
+@media (max-width: 768px) {
+  .speaker-mobile {
+    display: block;
+    margin-bottom: 16px;
+  }
+  .speaker-desktop { display: none; }
+  .board-stage { scroll-margin-top: 12px; }
 }
 @media (max-width: 640px) {
   .brand-name { font-size: 15px; white-space: nowrap; }

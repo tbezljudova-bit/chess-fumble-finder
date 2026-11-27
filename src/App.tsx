@@ -926,8 +926,13 @@ function FumbleScreen({
     setLine(built)
     setLineIndex(0)
     setAuto(true)
+    if (window.matchMedia('(max-width: 768px)').matches) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      boardRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+    }
   }
 
+  const boardRef = useRef<HTMLDivElement>(null)
   const stepRef = useRef(step)
   const jumpRef = useRef(jump)
   useEffect(() => {
@@ -959,10 +964,15 @@ function FumbleScreen({
   }, [])
 
   const outcome = outcomeSentence(game, side)
+  const speaker =
+    focus && playedMove && joke ? (
+      <Speaker joke={joke} piece={playedMove.piece} color={playedMove.color} square={playedMove.from} />
+    ) : null
 
   return (
     <main className="review">
       <section className="board-col">
+        {speaker ? <div className="speaker-mobile">{speaker}</div> : null}
         <div className="loss-nav">
           <button type="button" disabled={lossIndex <= 0} onClick={onPreviousLoss}>
             <span aria-hidden="true">←</span> Previous loss
@@ -982,7 +992,7 @@ function FumbleScreen({
             </div>
           </div>
         </div>
-        <div className="board-stage">
+        <div className="board-stage" ref={boardRef}>
           <BoardView
             fen={fen}
             orientation={side}
@@ -1104,9 +1114,7 @@ function FumbleScreen({
             </div>
           </div>
         ) : null}
-        {focus && playedMove && joke ? (
-          <Speaker joke={joke} piece={playedMove.piece} color={playedMove.color} square={playedMove.from} />
-        ) : null}
+        {speaker ? <div className="speaker-desktop">{speaker}</div> : null}
       </aside>
     </main>
   )
