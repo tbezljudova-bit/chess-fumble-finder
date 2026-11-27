@@ -88,11 +88,17 @@ function pick(event: MouseEvent<SVGSVGElement>) {
           {gold ? <polygon points={diamond(xFor(gold.x), yFor(gold.wp) - 10, 3.6)} fill="#E8C36A" stroke="#262421" strokeWidth="0.8" /> : null}
           {dropped ? <circle cx={xFor(dropped.x)} cy={yFor(dropped.wp)} r="4.2" fill="#E0564C" stroke="#262421" strokeWidth="1.6" /> : null}
         </svg>
-        {gold && moveNumber !== null ? (
-          <div className="fumble-mark" style={{ left: `${(xFor(gold.x) / width) * 100}%` }}>
-            {moveNumber}
-          </div>
-        ) : null}
+          {gold ? (
+            <span className="chart-dot gold" style={{ left: `${(xFor(gold.x) / width) * 100}%`, top: `${(yFor(gold.wp) / height) * 100}%` }} />
+          ) : null}
+          {dropped ? (
+            <span className="chart-dot red" style={{ left: `${(xFor(dropped.x) / width) * 100}%`, top: `${(yFor(dropped.wp) / height) * 100}%` }} />
+          ) : null}
+          {gold && moveNumber !== null ? (
+            <div className="fumble-mark" style={{ left: `${(xFor(gold.x) / width) * 100}%` }}>
+              {moveNumber}
+            </div>
+          ) : null}
       </div>
     </div>
   )

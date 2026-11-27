@@ -1,3 +1,4 @@
+import { squareTints } from '../lib/marks'
 import { parseUci } from '../lib/uci'
 import type { GameReview } from '../lib/review'
 
@@ -23,6 +24,7 @@ export function BoardView({
   const ranks = orientation === 'w' ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8]
   const files = orientation === 'w' ? FILES : [...FILES].reverse()
   const drawn = arrows ?? fumbleArrows(review, positionIndex)
+  const tints = squareTints(drawn)
 
   return (
     <div className="board-wrap">
@@ -34,8 +36,9 @@ export function BoardView({
             const light = (file.charCodeAt(0) - 97 + rank) % 2 === 0
             const showRank = column === 0
             const showFile = row === ranks.length - 1
+            const tint = tints.get(square)
             return (
-              <div key={square} className={`sq ${light ? 'light' : 'dark'}`}>
+              <div key={square} className={`sq ${light ? 'light' : 'dark'}${tint ? ` hl-${tint}` : ''}`}>
                 {showRank ? <span className="coord rank">{rank}</span> : null}
                 {showFile ? <span className="coord file">{file}</span> : null}
                 {piece ? <img src={`${import.meta.env.BASE_URL}pieces/${piece}.svg`} alt="" /> : null}
@@ -45,17 +48,11 @@ export function BoardView({
         )}
       </div>
       {drawn.length > 0 ? (
-        <svg className="arrows" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <filter id="aglow" x="-40%" y="-40%" width="180%" height="180%">
-              <feDropShadow dx="0" dy="0" stdDeviation="0.06" floodColor="#000" floodOpacity="0.35" />
-            </filter>
-          </defs>
-          <g filter="url(#aglow)" opacity="0.92">
-            {drawn.map((arrow) => (
-              <Arrow key={`${arrow.color}-${arrow.from}${arrow.to}`} from={arrow.from} to={arrow.to} orientation={orientation} color={arrow.color} />
-            ))}
-          </g>
+        <svg className="arrows" viewBox="0 0 8 8" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">
+          {/* No SVG filter. iOS Safari drops filtered arrows when the board is scaled. */}
+          {drawn.map((arrow) => (
+            <Arrow key={`${arrow.color}-${arrow.from}${arrow.to}`} from={arrow.from} to={arrow.to} orientation={orientation} color={arrow.color} />
+          ))}
         </svg>
       ) : null}
     </div>
@@ -96,20 +93,14 @@ function Arrow({
   const base = { x: tip.x - ux * 0.42, y: tip.y - uy * 0.42 }
   const px = -uy * 0.22
   const py = ux * 0.22
+  const shaft = `M ${tail.x.toFixed(3)} ${tail.y.toFixed(3)} L ${base.x.toFixed(3)} ${base.y.toFixed(3)}`
+  const head = `M ${tip.x.toFixed(3)} ${tip.y.toFixed(3)} L ${(base.x + px).toFixed(3)} ${(base.y + py).toFixed(3)} L ${(base.x - px).toFixed(3)} ${(base.y - py).toFixed(3)} Z`
   return (
-    <>
-      <path
-        d={`M ${tail.x.toFixed(3)} ${tail.y.toFixed(3)} L ${base.x.toFixed(3)} ${base.y.toFixed(3)}`}
-        fill="none"
-        stroke={color}
-        strokeWidth="0.2"
-        strokeLinecap="butt"
-      />
-      <path
-        d={`M ${tip.x.toFixed(3)} ${tip.y.toFixed(3)} L ${(base.x + px).toFixed(3)} ${(base.y + py).toFixed(3)} L ${(base.x - px).toFixed(3)} ${(base.y - py).toFixed(3)} Z`}
-        fill={color}
-      />
-    </>
+    <g>
+      <path d={shaft} fill="none" stroke="#1c1916" strokeWidth="0.28" strokeLinecap="butt" />
+      <path d={shaft} fill="none" stroke={color} strokeWidth="0.2" strokeLinecap="butt" />
+      <path d={head} fill={color} stroke="#1c1916" strokeWidth="0.04" strokeLinejoin="round" />
+    </g>
   )
 }
 
