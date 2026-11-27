@@ -1,0 +1,11 @@
+[Event "Sample: the queen on d6"]
+[Site "Turning Point"]
+[Date "2024.05.03"]
+[White "Jordan Hale"]
+[Black "Mina Kovacs"]
+[Result "0-1"]
+[TimeControl "180+2"]
+[Opening "Sicilian Defense"]
+
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be2 e5 7. Nb3 Be7 8. O-O O-O
+9. Be3 Be6 10. f4 exf4 11. Bxf4 Nc6 12. Qxd6 Bxd6 13. Bxd6 Qxd6 14. Rad1 Qe7 15. Nd5 0-1

@@ -1,0 +1,28 @@
+Fumble Finder. Rotating "famous fumbles" lines. The app skips this header.
+Tone: warm, short, human. No em dashes. Nobody is the punchline in a mean way.
+Each one ties the user's fumble to a famous slip, then to recovering.
+
+1. Even Magnus blunders. Rarely, but he does. Then he sits down for the next game.
+2. Brad let Jennifer go. You let a winning position go. Both of you found your way again.
+3. Napoleon fumbled Waterloo. You fumbled this move. You're in excellent company.
+4. Kodak invented the digital camera and then left it in a drawer. You know that feeling. Next game, take the shot.
+5. Blockbuster could have bought Netflix for $50 million and walked away. You walked away from a better move. Their story ended there. Yours doesn't have to.
+6. Decca Records told the Beatles that guitar groups were finished. This move will not be the last word on you either.
+7. The Titanic got ice warnings and still went full steam. You had a better move and still played this one. Next time you'll slow down.
+8. New Coke lasted 79 days, then the old one came back. One fumble, a quick recovery, and people still smile about it.
+9. Kasparov lost to Deep Blue and then got even better at teaching the game. A tough loss can be the start of something.
+10. Federer lost a Wimbledon final in five sets in 2008. He came back and won it again. This game can work like that too.
+11. The 2004 Red Sox were down three games to none and still won the series. A collapse only sticks if you stop playing.
+12. Western Union passed on the telephone. You passed on the better move. You'll get the next call.
+13. Michael Jordan was cut from his high school varsity team. He enjoyed bringing that up later, usually with a trophy in his hands.
+14. Google once offered itself to Excite for about a million dollars. Excite said no. You can fix your version this week.
+15. In 2016, Leicester City were 5000-to-1 and still won the league. A messy afternoon does not get to write the whole season.
+16. Maria Sharapova once served two double faults in a final and still lifted the trophy. A fumble can sit right next to a comeback.
+17. Steve Jobs was fired from Apple and later came back and made the iPhone. A bad chapter is allowed to have a better sequel.
+18. The Chicago Cubs went 108 years between World Series wins. They still showed up for the 109th. So can you, tomorrow.
+19. The best penalty takers still miss sometimes. Then they walk up and take the next one.
+20. In 1994, the Houston Rockets lost game one, then won the title anyway. You'll have another Rapid game tomorrow.
+
+Used on the sketches:
+- Landing (01): joke 1 (Magnus)
+- Fumble screen (03): joke 2 (Brad and Jennifer)
