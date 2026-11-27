@@ -65,3 +65,27 @@ export function nextJoke(): string {
   last = joke
   return joke
 }
+
+/** Stable joke slot for a game id. The same id always lands on the same line. */
+export function jokeIndexFor(id: string): number {
+  let hash = 2166136261
+  for (let index = 0; index < id.length; index += 1) {
+    hash ^= id.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return (hash >>> 0) % JOKES.length
+}
+
+/**
+ * One joke per game, in list order. A line that would repeat the previous game
+ * steps to the next joke, so consecutive games differ when the list has room.
+ */
+export function jokesForGames(ids: readonly string[]): string[] {
+  let previous = -1
+  return ids.map((id) => {
+    let index = jokeIndexFor(id)
+    if (index === previous) index = (index + 1) % JOKES.length
+    previous = index
+    return JOKES[index] ?? JOKES[0]
+  })
+}

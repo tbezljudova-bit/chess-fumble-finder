@@ -52,7 +52,9 @@ export function reviewGame(
 
   const decision = findTurningPoint(evals, playerMoves, player)
   const turning = decision.turningPoint
-  const played = turning ? game.moves[turning.ply - 1] : null
+  const spotlight =
+    turning ?? (decision.sharpest && decision.sharpest.drop > 0 ? decision.sharpest : null)
+  const played = spotlight ? game.moves[spotlight.ply - 1] : null
   const previous = played && played.ply > 1 ? game.moves[played.ply - 2] : null
 
   let mistake: Mistake | null = null
@@ -62,40 +64,42 @@ export function reviewGame(
   let clockSeconds: number | null = null
   let explanation: Explanation | null = null
 
-  if (turning && played) {
-    const afterCapture = played.captured || Boolean(previous?.captured)
-    clockSeconds = played.clockBefore
-    mistake = classifyMistake({
-      fenBefore: played.fenBefore,
-      playedUci: played.uci,
-      bestUci: turning.bestUci,
-      player,
-      clockSeconds,
-      baseSeconds: game.baseSeconds,
-      afterCapture,
-    })
-    bestSan = uciToSan(played.fenBefore, turning.bestUci)
-    const before = evals.find((point) => point.ply === turning.ply - 1)
-    betterPv = continuationMoves(turning.bestUci, before?.pv ?? [])
-    phase = phaseAt(played.fenBefore)
-    const prior = evals.filter((point) => point.ply < turning.ply)
-    const priorWps = prior
-      .map((point) => playerWinPercent(point.cpWhite, point.mateWhite, player))
-      .filter((value): value is number => value !== null)
-    explanation = explainTurningPoint({
-      moveNumber: turning.moveNumber,
-      san: turning.san,
-      bestSan,
-      wpBefore: turning.wpBefore,
-      wpAfter: turning.wpAfter,
-      priorPeak: priorWps.length > 0 ? Math.max(...priorWps) : turning.wpBefore,
-      priorMin: priorWps.length > 0 ? Math.min(...priorWps) : turning.wpBefore,
-      priorCount: priorWps.length,
-      mistake,
-      phase,
-      clockSeconds,
-      depth,
-    })
+  if (spotlight && played) {
+    bestSan = uciToSan(played.fenBefore, spotlight.bestUci)
+    const before = evals.find((point) => point.ply === spotlight.ply - 1)
+    betterPv = continuationMoves(spotlight.bestUci, before?.pv ?? [])
+    if (turning) {
+      const afterCapture = played.captured || Boolean(previous?.captured)
+      clockSeconds = played.clockBefore
+      mistake = classifyMistake({
+        fenBefore: played.fenBefore,
+        playedUci: played.uci,
+        bestUci: turning.bestUci,
+        player,
+        clockSeconds,
+        baseSeconds: game.baseSeconds,
+        afterCapture,
+      })
+      phase = phaseAt(played.fenBefore)
+      const prior = evals.filter((point) => point.ply < turning.ply)
+      const priorWps = prior
+        .map((point) => playerWinPercent(point.cpWhite, point.mateWhite, player))
+        .filter((value): value is number => value !== null)
+      explanation = explainTurningPoint({
+        moveNumber: turning.moveNumber,
+        san: turning.san,
+        bestSan,
+        wpBefore: turning.wpBefore,
+        wpAfter: turning.wpAfter,
+        priorPeak: priorWps.length > 0 ? Math.max(...priorWps) : turning.wpBefore,
+        priorMin: priorWps.length > 0 ? Math.min(...priorWps) : turning.wpBefore,
+        priorCount: priorWps.length,
+        mistake,
+        phase,
+        clockSeconds,
+        depth,
+      })
+    }
   }
 
   const recoveredPlies = new Set(decision.scored.filter((move) => move.recovered).map((move) => move.ply))
