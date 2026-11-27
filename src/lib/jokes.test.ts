@@ -1,18 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import { JOKES, jokeIndexFor, jokesForGames, nextJoke, openingJoke, withPieceJoke } from './jokes'
 
+const PAWN = 'This pawn moved like it had a train to catch and no idea where the station was.'
+const BISHOP = 'Your bishop took the scenic route and missed the whole party.'
+const KING = 'Your king just watched that move and quietly asked for a transfer.'
+
 describe('jokes', () => {
-  it('keeps the original lines and the eight new ones', () => {
-    expect(JOKES).toHaveLength(28)
+  it('is exactly the twenty lines Tamara kept', () => {
+    expect(JOKES).toHaveLength(20)
     expect(JOKES[0]).toContain('Magnus')
-    expect(JOKES).toContain('Brad left Jen. You left your position hanging. Only one of you got a sequel with Angelina.')
-    expect(JOKES).toContain('Your king just watched that move and quietly asked for a transfer.')
+    expect(JOKES[8]).toContain('Western Union')
+    expect(JOKES[13]).toBe(PAWN)
+    expect(JOKES[16]).toBe(BISHOP)
+    expect(JOKES[19]).toBe(KING)
+    expect(JOKES.join('\n')).not.toMatch(/Kasparov|Federer|Red Sox|Leicester|Sharapova|Rockets|Cubs|Angelina/)
   })
 
-  it('walks every line before any line repeats', () => {
+  it('walks the shared lines once, and leaves the pawn and bishop lines out of that walk', () => {
     const seen = new Set<string>([openingJoke()])
-    for (let index = 0; index < JOKES.length - 1; index += 1) seen.add(nextJoke())
-    expect(seen.size).toBe(JOKES.length)
+    for (let index = 0; index < 17; index += 1) seen.add(nextJoke())
+    expect(seen.size).toBe(18)
+    expect(seen.has(PAWN)).toBe(false)
+    expect(seen.has(BISHOP)).toBe(false)
     expect(openingJoke()).toBe(JOKES[0])
   })
 
@@ -36,16 +45,17 @@ describe('jokes', () => {
     expect(jokesForGames([first])[0]).toBe(paired[0])
   })
 
-  it('shows the piece joke when that piece fumbled', () => {
-    expect(withPieceJoke('p', JOKES[0])).toBe('This pawn moved like it had a train to catch and no idea where the station was.')
-    expect(withPieceJoke('b', JOKES[0])).toBe('Your bishop took the scenic route and missed the whole party.')
-    expect(withPieceJoke('k', JOKES[0])).toBe('Your king just watched that move and quietly asked for a transfer.')
-  })
-
-  it('keeps a knight off a joke that names another piece', () => {
-    const pawnLine = 'This pawn moved like it had a train to catch and no idea where the station was.'
-    const spoken = withPieceJoke('n', pawnLine)
-    expect(spoken).not.toMatch(/pawn|bishop|king/i)
-    expect(JOKES).toContain(spoken)
+  it('keeps the pawn and bishop lines for those pieces, and lets every other line play for anyone', () => {
+    expect(withPieceJoke('p', PAWN)).toBe(PAWN)
+    expect(withPieceJoke('b', BISHOP)).toBe(BISHOP)
+    expect(withPieceJoke('p', JOKES[0])).toBe(JOKES[0])
+    expect(withPieceJoke('n', KING)).toBe(KING)
+    expect(withPieceJoke('k', KING)).toBe(KING)
+    expect(withPieceJoke('n', PAWN)).not.toBe(PAWN)
+    expect(withPieceJoke('n', BISHOP)).not.toBe(BISHOP)
+    expect(withPieceJoke('p', BISHOP)).not.toBe(BISHOP)
+    expect(withPieceJoke('b', PAWN)).not.toBe(PAWN)
+    expect(withPieceJoke('r', PAWN)).not.toBe(PAWN)
+    expect(withPieceJoke('q', BISHOP)).not.toBe(BISHOP)
   })
 })

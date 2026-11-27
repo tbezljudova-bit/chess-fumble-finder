@@ -8,19 +8,11 @@ export const JOKES = [
   'Decca Records told the Beatles that guitar groups were finished. This move will not be the last word on you either.',
   "The Titanic got ice warnings and still went full steam. You had a better move and still played this one. Next time you'll slow down.",
   'New Coke lasted 79 days, then the old one came back. One fumble, a quick recovery, and people still smile about it.',
-  'Kasparov lost to Deep Blue and then got even better at teaching the game. A tough loss can be the start of something.',
-  'Federer lost a Wimbledon final in five sets in 2008. He came back and won it again. This game can work like that too.',
-  'The 2004 Red Sox were down three games to none and still won the series. A collapse only sticks if you stop playing.',
   "Western Union passed on the telephone. You passed on the better move. You'll get the next call.",
   'Michael Jordan was cut from his high school varsity team. He enjoyed bringing that up later, usually with a trophy in his hands.',
   'Google once offered itself to Excite for about a million dollars. Excite said no. You can fix your version this week.',
-  'In 2016, Leicester City were 5000-to-1 and still won the league. A messy afternoon does not get to write the whole season.',
-  'Maria Sharapova once served two double faults in a final and still lifted the trophy. A fumble can sit right next to a comeback.',
   'Steve Jobs was fired from Apple and later came back and made the iPhone. A bad chapter is allowed to have a better sequel.',
-  'The Chicago Cubs went 108 years between World Series wins. They still showed up for the 109th. So can you, tomorrow.',
   'The best penalty takers still miss sometimes. Then they walk up and take the next one.',
-  "In 1994, the Houston Rockets lost game one, then won the title anyway. You'll have another Rapid game tomorrow.",
-  'Brad left Jen. You left your position hanging. Only one of you got a sequel with Angelina.',
   'This pawn moved like it had a train to catch and no idea where the station was.',
   'That move had main character energy, but it was the wrong movie.',
   'This is the chess version of replying all.',
@@ -30,14 +22,14 @@ export const JOKES = [
   'Your king just watched that move and quietly asked for a transfer.',
 ] as const
 
-/** Jokes that name a piece. Shown when that piece fumbled. The others stay in the shared rotation. */
-const PIECE_JOKES: Record<string, string> = {
+/** These two lines are eligible only for the piece they name. Every other line works for any piece. */
+const PIECE_ONLY: Record<string, string> = {
   p: 'This pawn moved like it had a train to catch and no idea where the station was.',
   b: 'Your bishop took the scenic route and missed the whole party.',
-  k: 'Your king just watched that move and quietly asked for a transfer.',
 }
 
-const JOKE_PIECE = new Map<string, string>(Object.entries(PIECE_JOKES).map(([piece, line]) => [line, piece]))
+const JOKE_PIECE = new Map<string, string>(Object.entries(PIECE_ONLY).map(([piece, line]) => [line, piece]))
+const ROTATION = JOKES.filter((line) => !JOKE_PIECE.has(line))
 
 const PIECE_LETTERS: Record<string, string> = {
   p: 'p',
@@ -59,17 +51,19 @@ function pieceLetter(piece: string | null | undefined): string | null {
   return PIECE_LETTERS[piece.toLowerCase()] ?? null
 }
 
-/** Prefer the line that names this piece. A line about a different piece steps aside. */
+function jokeAllowed(joke: string, letter: string | null): boolean {
+  const required = JOKE_PIECE.get(joke)
+  return required === undefined || required === letter
+}
+
+/** Keep a line that fits this piece. The pawn and bishop lines step aside for every other piece. */
 export function withPieceJoke(piece: string | null | undefined, assigned: string): string {
   const letter = pieceLetter(piece)
-  if (!letter) return assigned
-  const dedicated = PIECE_JOKES[letter]
-  if (dedicated) return dedicated
-  if (JOKE_PIECE.get(assigned) === undefined) return assigned
+  if (jokeAllowed(assigned, letter)) return assigned
   const start = Math.max(0, (JOKES as readonly string[]).indexOf(assigned))
   for (let step = 1; step <= JOKES.length; step += 1) {
     const joke = JOKES[(start + step) % JOKES.length] ?? assigned
-    if (!JOKE_PIECE.has(joke)) return joke
+    if (jokeAllowed(joke, letter)) return joke
   }
   return assigned
 }
@@ -100,7 +94,7 @@ export function openingJoke(): string {
   if (!opened) {
     opened = true
     last = JOKES[0]
-    order = shuffle(JOKES.slice(1))
+    order = shuffle(ROTATION.slice(1))
     cursor = 0
   }
   return JOKES[0]
@@ -109,7 +103,7 @@ export function openingJoke(): string {
 export function nextJoke(): string {
   if (!opened) openingJoke()
   if (cursor >= order.length) {
-    order = shuffle(JOKES)
+    order = shuffle(ROTATION)
     cursor = 0
   }
   const joke = order[cursor] ?? JOKES[0]
