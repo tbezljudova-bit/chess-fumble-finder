@@ -39,7 +39,11 @@ export function WinChart({
   const gold = split > 0 ? points[split - 1] : null
   const dropped = split > 0 ? points[split] : null
 
-  function pick(event: MouseEvent<SVGSVGElement>) {
+  function diamond(x: number, y: number, radius: number) {
+    return `${x},${y - radius} ${x + radius},${y} ${x},${y + radius} ${x - radius},${y}`
+  }
+
+function pick(event: MouseEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
     const x = ((event.clientX - rect.left) / rect.width) * width
     let best = points[0]
@@ -81,10 +85,11 @@ export function WinChart({
             <line x1={xFor(gold.x)} y1={padT} x2={xFor(gold.x)} y2={height - padB} stroke="#E0564C" strokeOpacity="0.35" strokeWidth="1.2" />
           ) : null}
           {gold ? <circle cx={xFor(gold.x)} cy={yFor(gold.wp)} r="4.2" fill="#E8C36A" stroke="#262421" strokeWidth="1.6" /> : null}
+          {gold ? <polygon points={diamond(xFor(gold.x), yFor(gold.wp) - 10, 3.6)} fill="#E8C36A" stroke="#262421" strokeWidth="0.8" /> : null}
           {dropped ? <circle cx={xFor(dropped.x)} cy={yFor(dropped.wp)} r="4.2" fill="#E0564C" stroke="#262421" strokeWidth="1.6" /> : null}
         </svg>
         {gold && moveNumber !== null ? (
-          <div className="m32" style={{ left: `${(xFor(gold.x) / width) * 100}%` }}>
+          <div className="fumble-mark" style={{ left: `${(xFor(gold.x) / width) * 100}%` }}>
             {moveNumber}
           </div>
         ) : null}

@@ -30,15 +30,15 @@ async function evaluatePosition(
   depth: number,
   engine: EngineClient,
   signal: AbortSignal,
-): Promise<Pick<EvalPoint, 'cpWhite' | 'mateWhite' | 'bestUci'>> {
+): Promise<Pick<EvalPoint, 'cpWhite' | 'mateWhite' | 'bestUci' | 'pv'>> {
   const chess = new Chess(fen)
   if (chess.isCheckmate()) {
-    return { cpWhite: null, mateWhite: chess.turn() === 'w' ? -1 : 1, bestUci: null }
+    return { cpWhite: null, mateWhite: chess.turn() === 'w' ? -1 : 1, bestUci: null, pv: [] }
   }
   if (chess.isDraw()) {
-    return { cpWhite: 0, mateWhite: null, bestUci: null }
+    return { cpWhite: 0, mateWhite: null, bestUci: null, pv: [] }
   }
   const raw = await engine.analyze(fen, depth, signal)
   const white = toWhite(fen, raw.cp, raw.mate)
-  return { ...white, bestUci: raw.bestMove }
+  return { ...white, bestUci: raw.bestMove, pv: raw.pv.slice(0, 16) }
 }

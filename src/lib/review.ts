@@ -4,6 +4,7 @@ import { nameForSide, opponentForSide, type ParsedGame } from './pgn'
 import { absolutePly, phaseAt } from './phase'
 import { findTurningPoint, playerWinPercent } from './turningPoint'
 import type { EvalPoint, Explanation, Mistake, ScoredMove, Side, TurningDecision } from './types'
+import { continuationMoves } from './line'
 import { uciToSan } from './uci'
 
 export type ChartPoint = {
@@ -24,6 +25,8 @@ export type GameReview = {
   decision: TurningDecision
   mistake: Mistake | null
   bestSan: string | null
+  /** Engine continuation from the position before the fumble, best move first. */
+  betterPv: string[]
   phase: ReturnType<typeof phaseAt> | null
   clockSeconds: number | null
   explanation: Explanation | null
@@ -54,6 +57,7 @@ export function reviewGame(
 
   let mistake: Mistake | null = null
   let bestSan: string | null = null
+  let betterPv: string[] = []
   let phase: GameReview['phase'] = null
   let clockSeconds: number | null = null
   let explanation: Explanation | null = null
@@ -71,6 +75,8 @@ export function reviewGame(
       afterCapture,
     })
     bestSan = uciToSan(played.fenBefore, turning.bestUci)
+    const before = evals.find((point) => point.ply === turning.ply - 1)
+    betterPv = continuationMoves(turning.bestUci, before?.pv ?? [])
     phase = phaseAt(played.fenBefore)
     const prior = evals.filter((point) => point.ply < turning.ply)
     const priorWps = prior
@@ -119,6 +125,7 @@ export function reviewGame(
     decision,
     mistake,
     bestSan,
+    betterPv,
     phase,
     clockSeconds,
     explanation,

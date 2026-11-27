@@ -3,24 +3,26 @@ import type { GameReview } from '../lib/review'
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
 
+export type BoardArrow = { from: string; to: string; color: string }
+
 export function BoardView({
   fen,
   orientation,
   review,
   positionIndex,
+  arrows,
 }: {
   fen: string
   orientation: 'w' | 'b'
   review: GameReview | null
   positionIndex: number
+  /** When set, these arrows replace the fumble arrows. */
+  arrows?: BoardArrow[] | null
 }) {
   const pieces = piecesFromFen(fen)
   const ranks = orientation === 'w' ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8]
   const files = orientation === 'w' ? FILES : [...FILES].reverse()
-  const turning = review?.decision.turningPoint ?? null
-  const showArrows = Boolean(turning && positionIndex === turning.ply - 1)
-  const played = showArrows && turning ? review?.game.moves[turning.ply - 1] : null
-  const best = showArrows && turning ? parseUci(turning.bestUci) : null
+  const drawn = arrows ?? fumbleArrows(review, positionIndex)
 
   return (
     <div className="board-wrap">
@@ -42,7 +44,7 @@ export function BoardView({
           }),
         )}
       </div>
-      {played ? (
+      {drawn.length > 0 ? (
         <svg className="arrows" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <filter id="aglow" x="-40%" y="-40%" width="180%" height="180%">
@@ -50,13 +52,25 @@ export function BoardView({
             </filter>
           </defs>
           <g filter="url(#aglow)" opacity="0.92">
-            <Arrow from={played.from} to={played.to} orientation={orientation} color="#E0564C" />
-            {best ? <Arrow from={best.from} to={best.to} orientation={orientation} color="#9AD94F" /> : null}
+            {drawn.map((arrow) => (
+              <Arrow key={`${arrow.color}-${arrow.from}${arrow.to}`} from={arrow.from} to={arrow.to} orientation={orientation} color={arrow.color} />
+            ))}
           </g>
         </svg>
       ) : null}
     </div>
   )
+}
+
+function fumbleArrows(review: GameReview | null, positionIndex: number): BoardArrow[] {
+  const turning = review?.decision.turningPoint ?? null
+  if (!turning || positionIndex !== turning.ply - 1) return []
+  const played = review?.game.moves[turning.ply - 1]
+  const best = parseUci(turning.bestUci)
+  const arrows: BoardArrow[] = []
+  if (played) arrows.push({ from: played.from, to: played.to, color: '#E0564C' })
+  if (best) arrows.push({ from: best.from, to: best.to, color: '#9AD94F' })
+  return arrows
 }
 
 function Arrow({

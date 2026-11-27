@@ -17,6 +17,8 @@ export type EvalPoint = {
   cpWhite: number | null
   mateWhite: number | null
   bestUci: string | null
+  /** Principal variation from this position, best move first. */
+  pv?: string[]
 }
 
 export type PlayerMoveInput = {

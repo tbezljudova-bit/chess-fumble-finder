@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { fetchChessComGames } from './api/chesscom'
-import { BoardView } from './components/BoardView'
+import { BoardView, type BoardArrow } from './components/BoardView'
 import { Brand, BrandMark } from './components/Brand'
 import { WinChart } from './components/WinChart'
 import { useAnalysis } from './hooks/useAnalysis'
@@ -8,9 +8,11 @@ import { loadConnection, saveConnection } from './lib/connection'
 import { formatClockControl, formatGameDate, howLost, isLossResult } from './lib/format'
 import { openingJoke, nextJoke } from './lib/jokes'
 import type { LibraryGame } from './lib/library'
+import { buildBetterLine, type BetterLine } from './lib/line'
 import { sideForPlayer } from './lib/pgn'
 import { reviewGame, type GameReview } from './lib/review'
 import type { ScoredMove } from './lib/types'
+import { parseUci } from './lib/uci'
 
 const DEPTH = 12
 const RECENT_GAMES = 20
@@ -83,14 +85,21 @@ export default function App() {
     }
   }
 
-  function openLoss(game: LibraryGame) {
+  function openLoss(game: LibraryGame, options?: { freshJoke?: boolean }) {
     setSelectedId(game.id)
-    setFumbleJoke(nextJoke())
+    if (options?.freshJoke !== false) setFumbleJoke(nextJoke())
     setScreen('fumble')
     const evals = analysis.getEvals(game.parsed.id, DEPTH)
     if (evals || analysis.job?.gameId === game.id) return
     const rest = losses.filter((entry) => entry.id !== game.id)
     void analysis.run([game.parsed, ...rest.map((entry) => entry.parsed)], DEPTH)
+  }
+
+  function shiftLoss(delta: number) {
+    const index = losses.findIndex((game) => game.id === selectedId)
+    const next = losses[index + delta]
+    if (!next) return
+    openLoss(next, { freshJoke: false })
   }
 
   function goHome() {
@@ -160,6 +169,11 @@ export default function App() {
           })()}
           job={analysis.job?.gameId === selected.id ? analysis.job : null}
           joke={fumbleJoke}
+          onNextJoke={() => setFumbleJoke(nextJoke())}
+          lossIndex={losses.findIndex((game) => game.id === selected.id)}
+          lossCount={losses.length}
+          onPreviousLoss={() => shiftLoss(-1)}
+          onNextLoss={() => shiftLoss(1)}
         />
       ) : null}
     </>
@@ -332,91 +346,174 @@ function FumbleScreen({
   review,
   job,
   joke,
+  onNextJoke,
+  lossIndex,
+  lossCount,
+  onPreviousLoss,
+  onNextLoss,
 }: {
   game: LibraryGame
   review: GameReview | null
   job: { done: number; total: number } | null
   joke: string
+  onNextJoke: () => void
+  lossIndex: number
+  lossCount: number
+  onPreviousLoss: () => void
+  onNextLoss: () => void
 }) {
   const turning = review?.decision.turningPoint ?? null
   const focus = turning ? turning.ply - 1 : review ? review.game.moves.length : 0
   const [pinned, setPinned] = useState<number | null>(null)
+  const [line, setLine] = useState<BetterLine | null>(null)
+  const [lineIndex, setLineIndex] = useState(0)
+  const [auto, setAuto] = useState(false)
   const moves = game.parsed.moves
   const index = Math.max(0, Math.min(moves.length, pinned ?? focus))
   const side = sideForPlayer(game.parsed, game.playerName)
-  const fen = index === 0 ? game.parsed.startFen : (moves[index - 1]?.fenAfter ?? game.parsed.startFen)
-  const onFumble = Boolean(turning && index === turning.ply - 1)
+  const inLine = line !== null
+  const fen = inLine
+    ? (line.fens[lineIndex] ?? line.fens[0] ?? game.parsed.startFen)
+    : index === 0
+      ? game.parsed.startFen
+      : (moves[index - 1]?.fenAfter ?? game.parsed.startFen)
+  const onFumble = Boolean(turning && !inLine && index === turning.ply - 1)
   const moveLabel = onFumble ? turning?.moveNumber : index === 0 ? null : moves[index - 1]?.moveNumber
   const opponent = side === 'w' ? game.parsed.black : game.parsed.white
   const rating = side === 'w' ? game.blackRating : game.whiteRating
+  const cursor = inLine ? lineIndex : index
+  const cursorMax = inLine ? line.fens.length - 1 : moves.length
+  const lineLabel = !inLine ? null : lineIndex === 0 ? 'Better line' : (line.sans[lineIndex - 1] ?? 'Better line')
+
+  useEffect(() => {
+    if (!auto || !line || lineIndex >= line.fens.length - 1) return
+    const last = line.fens.length - 1
+    const timer = window.setTimeout(() => {
+      setLineIndex((current) => Math.min(current + 1, last))
+    }, 720)
+    return () => window.clearTimeout(timer)
+  }, [auto, line, lineIndex])
+
+  function step(delta: number) {
+    if (line) {
+      setAuto(false)
+      setLineIndex((current) => Math.max(0, Math.min(line.fens.length - 1, current + delta)))
+      return
+    }
+    setPinned(Math.max(0, Math.min(moves.length, index + delta)))
+  }
+
+  function jump(end: 'start' | 'end') {
+    if (line) {
+      setAuto(false)
+      setLineIndex(end === 'start' ? 0 : line.fens.length - 1)
+      return
+    }
+    setPinned(end === 'start' ? 0 : moves.length)
+  }
+
+  function leaveLine() {
+    setAuto(false)
+    setLine(null)
+    setLineIndex(0)
+    if (turning) setPinned(turning.ply - 1)
+  }
+
+  function playLine() {
+    if (!turning || !review) return
+    const built = buildBetterLine(turning.fenBefore, review.betterPv, Math.round(turning.wpBefore))
+    if (!built) return
+    setLine(built)
+    setLineIndex(0)
+    setAuto(true)
+  }
+
+  const stepRef = useRef(step)
+  const jumpRef = useRef(jump)
+  useEffect(() => {
+    stepRef.current = step
+    jumpRef.current = jump
+  })
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
       if (event.key === 'ArrowLeft') {
         event.preventDefault()
-        setPinned(Math.max(0, index - 1))
+        stepRef.current(-1)
       } else if (event.key === 'ArrowRight') {
         event.preventDefault()
-        setPinned(Math.min(moves.length, index + 1))
+        stepRef.current(1)
       } else if (event.key === 'Home') {
         event.preventDefault()
-        setPinned(0)
+        jumpRef.current('start')
       } else if (event.key === 'End') {
         event.preventDefault()
-        setPinned(moves.length)
+        jumpRef.current('end')
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [index, moves.length])
+  }, [])
 
   return (
     <main className="review">
       <section className="board-col">
         <div className="game-meta">
-          <h2>
-            vs {opponent} {rating ? <span className="rating">{rating}</span> : null}
-          </h2>
-          <div className="sub">
-            {formatGameDate(game.parsed.date, game.endTime)} · {formatClockControl(game.parsed.timeControl, game.timeClass)} ·{' '}
-            {howLost(game.playerResult)}
+          <div className="game-title">
+            <h2>
+              vs {opponent} {rating ? <span className="rating">{rating}</span> : null}
+            </h2>
+            <div className="sub">
+              {formatGameDate(game.parsed.date, game.endTime)} · {formatClockControl(game.parsed.timeControl, game.timeClass)} ·{' '}
+              {howLost(game.playerResult)}
+            </div>
+          </div>
+          <div className="loss-nav">
+            <button type="button" disabled={lossIndex <= 0} onClick={onPreviousLoss}>
+              Previous loss
+            </button>
+            <button type="button" disabled={lossIndex < 0 || lossIndex >= lossCount - 1} onClick={onNextLoss}>
+              Next loss
+            </button>
           </div>
         </div>
-        <BoardView fen={fen} orientation={side} review={review} positionIndex={index} />
+        <BoardView
+          fen={fen}
+          orientation={side}
+          review={review}
+          positionIndex={index}
+          arrows={inLine && line ? lineArrows(line, lineIndex) : undefined}
+        />
         <div className="controls">
-          <button type="button" className="ctrl" aria-label="First position" disabled={index === 0} onClick={() => setPinned(0)}>
+          <button type="button" className="ctrl" aria-label="First position" disabled={cursor === 0} onClick={() => jump('start')}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M4 3v10M12.2 3.2L7 8l5.2 4.8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
-          <button type="button" className="ctrl" aria-label="Previous move" disabled={index === 0} onClick={() => setPinned(index - 1)}>
+          <button type="button" className="ctrl" aria-label="Previous move" disabled={cursor === 0} onClick={() => step(-1)}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M10.5 3.2L5.5 8l5 4.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
-          <div className={`ctrl current${onFumble ? '' : ' quiet'}`}>{moveLabel ? `Move ${moveLabel}` : 'Start'}</div>
-          <button
-            type="button"
-            className="ctrl"
-            aria-label="Next move"
-            disabled={index === moves.length}
-            onClick={() => setPinned(index + 1)}
-          >
+          <div className={`ctrl current${onFumble || inLine ? '' : ' quiet'}`}>{lineLabel ?? (moveLabel ? `Move ${moveLabel}` : 'Start')}</div>
+          <button type="button" className="ctrl" aria-label="Next move" disabled={cursor === cursorMax} onClick={() => step(1)}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M5.5 3.2L10.5 8l-5 4.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
-          <button
-            type="button"
-            className="ctrl"
-            aria-label="Last position"
-            disabled={index === moves.length}
-            onClick={() => setPinned(moves.length)}
-          >
+          <button type="button" className="ctrl" aria-label="Last position" disabled={cursor === cursorMax} onClick={() => jump('end')}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M12 3v10M3.8 3.2L9 8l-5.2 4.8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
+          {turning ? (
+            <button type="button" className="jump-fumble" disabled={!inLine && onFumble} onClick={leaveLine}>
+              Jump to fumble
+            </button>
+          ) : null}
         </div>
         {review ? (
           <WinChart
@@ -425,7 +522,12 @@ function FumbleScreen({
             before={turning ? Math.round(turning.wpBefore) : null}
             after={turning ? Math.round(turning.wpAfter) : null}
             moveNumber={turning?.moveNumber ?? null}
-            onPick={(ply) => setPinned(ply)}
+            onPick={(ply) => {
+              setAuto(false)
+              setLine(null)
+              setLineIndex(0)
+              setPinned(ply)
+            }}
           />
         ) : (
           <div className="chart-card">
@@ -437,7 +539,15 @@ function FumbleScreen({
         )}
       </section>
       <aside className="side">
-        {turning && review ? <FumbleCard turning={turning} better={review.bestSan} /> : null}
+        {turning && review ? (
+          <FumbleCard
+            turning={turning}
+            better={review.bestSan}
+            onPlayLine={review.betterPv.length > 0 ? playLine : null}
+            lineNote={inLine && line ? `This line keeps you at ${line.keepPercent}%.` : null}
+            onBack={leaveLine}
+          />
+        ) : null}
         {!turning && review ? (
           <div className="one-liner">
             <div className="kicker">This loss</div>
@@ -450,6 +560,7 @@ function FumbleScreen({
             <p>{job ? `Reading the game. ${job.done} of ${job.total} positions.` : 'The engine is getting to this game.'}</p>
           </div>
         ) : null}
+        <JokeCard joke={joke} onNext={onNextJoke} />
         {turning ? (
           <div className="legend">
             <div className="legend-item">
@@ -460,16 +571,45 @@ function FumbleScreen({
             </div>
           </div>
         ) : null}
-        <div className="joke-card">
-          <div className="kicker">A famous fumble</div>
-          <p>{joke}</p>
-        </div>
       </aside>
     </main>
   )
 }
 
-function FumbleCard({ turning, better }: { turning: ScoredMove; better: string | null }) {
+function lineArrows(line: BetterLine, lineIndex: number): BoardArrow[] {
+  const uci = lineIndex === 0 ? line.ucis[0] : line.ucis[lineIndex - 1]
+  const parsed = parseUci(uci)
+  if (!parsed) return []
+  return [{ from: parsed.from, to: parsed.to, color: '#9AD94F' }]
+}
+
+function JokeCard({ joke, onNext }: { joke: string; onNext: () => void }) {
+  return (
+    <div className="joke-card">
+      <div className="joke-head">
+        <div className="kicker">A famous fumble</div>
+        <button type="button" className="next-fumble" onClick={onNext}>
+          Next fumble
+        </button>
+      </div>
+      <p>{joke}</p>
+    </div>
+  )
+}
+
+function FumbleCard({
+  turning,
+  better,
+  onPlayLine,
+  lineNote,
+  onBack,
+}: {
+  turning: ScoredMove
+  better: string | null
+  onPlayLine: (() => void) | null
+  lineNote: string | null
+  onBack: () => void
+}) {
   const before = Math.round(turning.wpBefore)
   const after = Math.round(turning.wpAfter)
   const closer =
@@ -498,7 +638,20 @@ function FumbleCard({ turning, better }: { turning: ScoredMove; better: string |
             <span className="mv">{better}</span>
           </div>
         ) : null}
+        {onPlayLine ? (
+          <button type="button" className="play-line" onClick={onPlayLine}>
+            Play the better line
+          </button>
+        ) : null}
       </div>
+      {lineNote ? (
+        <div className="line-status">
+          <p>{lineNote}</p>
+          <button type="button" className="back-game" onClick={onBack}>
+            Back to the game
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }
