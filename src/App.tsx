@@ -9,14 +9,15 @@ import { useAnalysis } from './hooks/useAnalysis'
 import { loadConnection, saveConnection } from './lib/connection'
 import { formatClockControl, formatGameDate, howLost, isLossResult, resultLabel, resultTone } from './lib/format'
 import { chessComIdFromPgn, readGameQuery } from './lib/gameQuery'
-import { JOKES, jokeIndexFor, jokesForGames, nextJoke, openingJoke, withPieceJoke } from './lib/jokes'
+import { JOKES, jokesForList, nextJoke, openingJoke } from './lib/jokes'
 import type { LibraryGame } from './lib/library'
 import { libraryFromPgn } from './lib/library'
 import { buildBetterLine, type BetterLine } from './lib/line'
+import { loadFumblePieces, rememberFumblePieces } from './lib/pieceMemory'
 import { sideForPlayer, type ParsedGame } from './lib/pgn'
 import { reviewGame, type GameReview } from './lib/review'
 import { formatHash, gameSlug, openingRoute, parseHash, sameGame, type AppRoute } from './lib/route'
-import type { ScoredMove, Side } from './lib/types'
+import type { EvalPoint, ScoredMove, Side } from './lib/types'
 import { parseUci } from './lib/uci'
 
 const DEPTH = 12
@@ -48,6 +49,39 @@ export default function App() {
 
   const games = useMemo(() => mergeAdded(feed, added), [feed, added])
   const selected = games.find((game) => game.id === selectedId) ?? null
+  const [knownPieces, setKnownPieces] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    if (!displayName) {
+      setKnownPieces({})
+      return
+    }
+    setKnownPieces(loadFumblePieces(window.localStorage, displayName))
+  }, [displayName])
+
+  useEffect(() => {
+    if (!displayName) return
+    const updates: Record<string, string> = {}
+    for (const game of games) {
+      const evals = analysis.getEvals(game.parsed.id, DEPTH)
+      if (!evals) continue
+      updates[game.id] = fumblePiece(game, evals) ?? ''
+    }
+    if (Object.keys(updates).length === 0) return
+    setKnownPieces((current) => {
+      const next = { ...current }
+      let changed = false
+      for (const [id, piece] of Object.entries(updates)) {
+        if (next[id] !== piece) {
+          next[id] = piece
+          changed = true
+        }
+      }
+      if (!changed) return current
+      rememberFumblePieces(window.localStorage, displayName, next)
+      return next
+    })
+  }, [displayName, games, analysis.version, analysis.getEvals])
 
   useEffect(() => {
     if (screen !== 'landing') return
@@ -451,7 +485,13 @@ export default function App() {
             return reviewGame(selected.parsed, sideForPlayer(selected.parsed, selected.playerName), evals, DEPTH)
           })()}
           job={analysis.job?.gameId === selected.id ? analysis.job : null}
-          joke={jokeForGame(selected.id, games)}
+          joke={jokeForGame(selected.id, games, (game) => {
+            const evals = analysis.getEvals(game.parsed.id, DEPTH)
+            if (evals) return fumblePiece(game, evals)
+            const remembered = knownPieces[game.id]
+            if (!remembered) return null
+            return remembered
+          })}
           lossIndex={games.findIndex((game) => game.id === selected.id)}
           lossCount={games.length}
           onPreviousLoss={() => shiftLoss(-1)}
@@ -477,14 +517,28 @@ function playerInGame(game: ParsedGame, name: string): boolean {
   return game.white.toLowerCase() === needle || game.black.toLowerCase() === needle
 }
 
-function jokeForGame(gameId: string, games: LibraryGame[]): string {
-  const assigned = jokesForGames(games.map((game) => game.id))
+function fumblePiece(game: LibraryGame, evals: EvalPoint[] | null): string | null {
+  if (!evals) return null
+  const side = sideForPlayer(game.parsed, game.playerName)
+  const review = reviewGame(game.parsed, side, evals, DEPTH)
+  const turning = review.decision.turningPoint
+  const sharpest = review.decision.sharpest
+  const loss = isLossResult(game.playerResult, game.parsed.result, side === 'w')
+  const drop = !loss && sharpest && sharpest.drop > 0 ? sharpest : null
+  const focus = turning ?? drop
+  if (!focus) return null
+  return game.parsed.moves[focus.ply - 1]?.piece ?? null
+}
+
+function jokeForGame(
+  gameId: string,
+  games: LibraryGame[],
+  pieceFor: (game: LibraryGame) => string | null,
+): string {
+  const assigned = jokesForList(games.map((game) => pieceFor(game)))
   const index = games.findIndex((game) => game.id === gameId)
   if (index >= 0) return assigned[index] ?? JOKES[0]
-  const ownIndex = jokeIndexFor(gameId)
-  const own = JOKES[ownIndex] ?? JOKES[0]
-  if (own === assigned[0]) return JOKES[(ownIndex + 1) % JOKES.length] ?? own
-  return own
+  return JOKES[0]
 }
 
 function writeRoute(route: AppRoute, mode: 'push' | 'replace') {
@@ -966,7 +1020,7 @@ function FumbleScreen({
   const outcome = outcomeSentence(game, side)
   const speaker =
     focus && playedMove && joke ? (
-      <Speaker joke={withPieceJoke(playedMove.piece, joke)} piece={playedMove.piece} color={playedMove.color} square={playedMove.from} />
+      <Speaker joke={joke} piece={playedMove.piece} color={playedMove.color} square={playedMove.from} />
     ) : null
 
   return (

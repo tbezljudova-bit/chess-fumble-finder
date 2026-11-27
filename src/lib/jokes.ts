@@ -50,21 +50,33 @@ function pieceLetter(piece: string | null | undefined): string | null {
   return PIECE_LETTERS[piece.toLowerCase()] ?? null
 }
 
-function jokeAllowed(joke: string, letter: string | null): boolean {
-  const required = JOKE_PIECE.get(joke)
-  return required === undefined || required === letter
+function pickJoke(letter: string | null, counts: Map<string, number>): string {
+  const special = letter ? PIECE_ONLY[letter] : undefined
+  if (special && (counts.get(special) ?? 0) === 0) return special
+  let best = ROTATION[0] ?? JOKES[0]
+  let bestCount = Number.POSITIVE_INFINITY
+  for (const line of ROTATION) {
+    const count = counts.get(line) ?? 0
+    if (count < bestCount) {
+      best = line
+      bestCount = count
+    }
+  }
+  return best
 }
 
-/** Keep a line that fits this piece. The pawn and bishop lines step aside for every other piece. */
-export function withPieceJoke(piece: string | null | undefined, assigned: string): string {
-  const letter = pieceLetter(piece)
-  if (jokeAllowed(assigned, letter)) return assigned
-  const start = Math.max(0, (JOKES as readonly string[]).indexOf(assigned))
-  for (let step = 1; step <= JOKES.length; step += 1) {
-    const joke = JOKES[(start + step) % JOKES.length] ?? assigned
-    if (jokeAllowed(joke, letter)) return joke
-  }
-  return assigned
+/**
+ * One line per game, in list order. A line is not used again until every line
+ * that this list can use has been used. The pawn and bishop lines are offered
+ * only to those pieces, and only once, while a shared line is still unused.
+ */
+export function jokesForList(pieces: readonly (string | null | undefined)[]): string[] {
+  const counts = new Map<string, number>()
+  return pieces.map((piece) => {
+    const joke = pickJoke(pieceLetter(piece), counts)
+    counts.set(joke, (counts.get(joke) ?? 0) + 1)
+    return joke
+  })
 }
 
 let order: string[] = []
@@ -111,26 +123,3 @@ export function nextJoke(): string {
   return joke
 }
 
-/** Stable joke slot for a game id. The same id always lands on the same line. */
-export function jokeIndexFor(id: string): number {
-  let hash = 2166136261
-  for (let index = 0; index < id.length; index += 1) {
-    hash ^= id.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return (hash >>> 0) % JOKES.length
-}
-
-/**
- * One joke per game, in list order. A line that would repeat the previous game
- * steps to the next joke, so consecutive games differ when the list has room.
- */
-export function jokesForGames(ids: readonly string[]): string[] {
-  let previous = -1
-  return ids.map((id) => {
-    let index = jokeIndexFor(id)
-    if (index === previous) index = (index + 1) % JOKES.length
-    previous = index
-    return JOKES[index] ?? JOKES[0]
-  })
-}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { JOKES, jokeIndexFor, jokesForGames, nextJoke, openingJoke, withPieceJoke } from './jokes'
+import { JOKES, jokesForList, nextJoke, openingJoke } from './jokes'
 
 const PAWN = 'This pawn moved like it had a train to catch and no idea where the station was.'
 const BISHOP = 'Your bishop took the scenic route and missed the whole party.'
@@ -25,37 +25,34 @@ describe('jokes', () => {
     expect(openingJoke()).toBe(JOKES[0])
   })
 
-  it('gives a game the same joke every time, and steps past a consecutive repeat', () => {
-    expect(jokeIndexFor('game-a')).toBe(jokeIndexFor('game-a'))
-    const once = jokesForGames(['alpha', 'beta', 'gamma'])
-    expect(jokesForGames(['alpha', 'beta', 'gamma'])).toEqual(once)
-    let collision: [string, string] | null = null
-    for (let left = 0; left < 80 && !collision; left += 1) {
-      for (let right = left + 1; right < 80; right += 1) {
-        if (jokeIndexFor(`g${left}`) === jokeIndexFor(`g${right}`)) {
-          collision = [`g${left}`, `g${right}`]
-          break
-        }
-      }
-    }
-    expect(collision).not.toBeNull()
-    const [first, second] = collision ?? ['', '']
-    const paired = jokesForGames([first, second])
-    expect(paired[0]).not.toBe(paired[1])
-    expect(jokesForGames([first])[0]).toBe(paired[0])
+  it('gives each game a different joke, in list order, until every shared line is used', () => {
+    const jokes = jokesForList(Array.from({ length: 15 }, () => 'n'))
+    expect(new Set(jokes).size).toBe(15)
+    expect(jokes[0]).toContain('Magnus')
+    expect(jokes).not.toContain(PAWN)
+    expect(jokes).not.toContain(BISHOP)
+    expect(jokesForList(Array.from({ length: 15 }, () => 'n'))).toEqual(jokes)
   })
 
-  it('keeps the pawn and bishop lines for those pieces, and lets every other line play for anyone', () => {
-    expect(withPieceJoke('p', PAWN)).toBe(PAWN)
-    expect(withPieceJoke('b', BISHOP)).toBe(BISHOP)
-    expect(withPieceJoke('p', JOKES[0])).toBe(JOKES[0])
-    expect(withPieceJoke('n', KING)).toBe(KING)
-    expect(withPieceJoke('k', KING)).toBe(KING)
-    expect(withPieceJoke('n', PAWN)).not.toBe(PAWN)
-    expect(withPieceJoke('n', BISHOP)).not.toBe(BISHOP)
-    expect(withPieceJoke('p', BISHOP)).not.toBe(BISHOP)
-    expect(withPieceJoke('b', PAWN)).not.toBe(PAWN)
-    expect(withPieceJoke('r', PAWN)).not.toBe(PAWN)
-    expect(withPieceJoke('q', BISHOP)).not.toBe(BISHOP)
+  it('offers the pawn and bishop lines once, and only to those pieces', () => {
+    const jokes = jokesForList(['n', 'p', 'b', 'p', 'q', 'b'])
+    expect(jokes[0]).toContain('Magnus')
+    expect(jokes[1]).toBe(PAWN)
+    expect(jokes[2]).toBe(BISHOP)
+    expect(jokes[3]).not.toBe(PAWN)
+    expect(jokes[3]).not.toBe(BISHOP)
+    expect(jokes[5]).not.toBe(BISHOP)
+    expect(new Set(jokes).size).toBe(jokes.length)
+    expect(jokesForList(['r', 'k', null])).not.toContain(PAWN)
+    expect(jokesForList(['r', 'k', null])).not.toContain(BISHOP)
+  })
+
+  it('reuses a shared line only after every line this list can use has been used', () => {
+    const pieces = ['p', 'b', ...Array.from({ length: 17 }, () => 'n'), 'n']
+    const jokes = jokesForList(pieces)
+    expect(new Set(jokes.slice(0, 19)).size).toBe(19)
+    expect(jokes[19]).toContain('Magnus')
+    expect(jokes.filter((joke) => joke === PAWN)).toHaveLength(1)
+    expect(jokes.filter((joke) => joke === BISHOP)).toHaveLength(1)
   })
 })
